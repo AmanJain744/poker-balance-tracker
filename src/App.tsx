@@ -1,0 +1,264 @@
+import { useMemo, useState } from 'react'
+import './App.css'
+
+type Player = {
+  id: string
+  name: string
+}
+
+function App() {
+  const [stage, setStage] = useState<'create' | 'round' | 'summary'>('create')
+  const [playerCount, setPlayerCount] = useState('3')
+  const [numRounds, setNumRounds] = useState('5')
+  const [playerNames, setPlayerNames] = useState<string[]>(['', '', ''])
+  const [players, setPlayers] = useState<Player[]>([])
+  const [currentRound, setCurrentRound] = useState(1)
+  const [roundValues, setRoundValues] = useState<Record<string, string>>({})
+  const [roundHistory, setRoundHistory] = useState<Record<number, Record<string, string>>>({})
+
+  const isCreateValid = useMemo(
+    () => playerNames.every((name) => name.trim().length > 0),
+    [playerNames],
+  )
+
+  const parsedPlayerCount = Math.max(2, Math.min(30, Number(playerCount) || 3))
+  const parsedNumRounds = Math.max(1, Math.min(30, Number(numRounds) || 5))
+
+  const roundTotal = useMemo(
+    () => Object.values(roundValues).reduce((sum, value) => sum + Number(value || 0), 0),
+    [roundValues],
+  )
+
+  const isRoundBalanced = roundTotal === 0
+
+  const handlePlayerCountChange = (value: string) => {
+    if (!/^\d*$/.test(value)) return
+    setPlayerCount(value)
+    const nextCount = Math.max(2, Math.min(30, Number(value) || 2))
+    setPlayerNames((prev) => {
+      const next = [...prev]
+      while (next.length < nextCount) next.push('')
+      return next.slice(0, nextCount)
+    })
+  }
+
+  const handleStartGame = () => {
+    if (!isCreateValid) return
+
+    const nextPlayers = playerNames.slice(0, parsedPlayerCount).map((name, index) => ({
+      id: `player-${index + 1}`,
+      name: name.trim(),
+    }))
+
+    setPlayers(nextPlayers)
+    const initialValues = nextPlayers.reduce<Record<string, string>>((acc, player) => {
+      acc[player.id] = '0'
+      return acc
+    }, {})
+    setRoundValues(initialValues)
+    setRoundHistory({})
+    setCurrentRound(1)
+    setStage('round')
+  }
+
+  const handleRoundValueChange = (playerId: string, value: string) => {
+    setRoundValues((prev) => ({
+      ...prev,
+      [playerId]: value,
+    }))
+  }
+
+  const handleNextRound = () => {
+    if (!isRoundBalanced) return
+    setRoundHistory((prev) => ({
+      ...prev,
+      [currentRound]: roundValues,
+    }))
+
+    if (currentRound >= parsedNumRounds) {
+      setStage('summary')
+      return
+    }
+
+    setCurrentRound((round) => round + 1)
+    setRoundValues((prev) => {
+      const nextValues: Record<string, string> = {}
+      players.forEach((player) => {
+        nextValues[player.id] = '0'
+      })
+      return nextValues
+    })
+  }
+
+  const handleRestart = () => {
+    setStage('create')
+    setPlayerNames(['', '', ''])
+    setPlayerCount('3')
+    setNumRounds('5')
+    setPlayers([])
+    setRoundValues({})
+    setRoundHistory({})
+    setCurrentRound(1)
+  }
+
+  const finalTotals = useMemo(() => {
+    return players.reduce<Record<string, number>>((totals, player) => {
+      totals[player.id] = Object.values(roundHistory).reduce(
+        (sum, values) => sum + Number(values[player.id] || 0),
+        0,
+      )
+      return totals
+    }, {})
+  }, [players, roundHistory])
+
+  if (stage === 'create') {
+    return (
+      <main className="app-container">
+        <section className="page-card">
+          <h1>Poker Balance Tracker</h1>
+          <p className="subtitle">Create a new game and enter player names.</p>
+
+          <div className="field-group">
+            <label htmlFor="player-count">Players</label>
+            <input
+              id="player-count"
+              type="text"
+              inputMode="numeric"
+              pattern="\d*"
+              value={playerCount}
+              onChange={(event) => handlePlayerCountChange(event.target.value)}
+            />
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="round-count">Rounds</label>
+            <input
+              id="round-count"
+              type="text"
+              inputMode="numeric"
+              pattern="\d*"
+              value={numRounds}
+              onChange={(event) => {
+                const nextValue = event.target.value
+                if (/^\d*$/.test(nextValue)) {
+                  setNumRounds(nextValue)
+                }
+              }}
+            />
+          </div>
+
+          <div className="player-fields">
+            <h2>Player names</h2>
+            {playerNames.slice(0, playerCount).map((name, index) => (
+              <div className="field-group" key={`player-${index}`}>
+                <label htmlFor={`player-name-${index}`}>{`Player ${index + 1}`}</label>
+                <input
+                  id={`player-name-${index}`}
+                  type="text"
+                  value={name}
+                  placeholder={`Name ${index + 1}`}
+                  onChange={(event) => {
+                    const nextNames = [...playerNames]
+                    nextNames[index] = event.target.value
+                    setPlayerNames(nextNames)
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="action-row">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={handleStartGame}
+              disabled={!isCreateValid}
+            >
+              Start game
+            </button>
+            <div className="hint">Next: enter values for round 1.</div>
+          </div>
+        </section>
+      </main>
+    )
+  }
+
+  if (stage === 'round') {
+    return (
+      <main className="app-container">
+        <section className="page-card">
+          <div className="round-header">
+            <div>
+              <h1>{`Round ${currentRound} / ${parsedNumRounds}`}</h1>
+              <p className="subtitle">Enter each player's balance for this round.</p>
+            </div>
+            <button type="button" className="secondary-button" onClick={handleRestart}>
+              Start over
+            </button>
+          </div>
+
+          <div className="status-bar">
+            <div className="status-pill">Round total: {roundTotal}</div>
+            <div className={isRoundBalanced ? 'status-pill balanced' : 'status-pill unbalanced'}>
+              {isRoundBalanced ? 'Balanced' : 'Not balanced'}
+            </div>
+          </div>
+
+          <div className="player-fields">
+            {players.map((player) => (
+              <div className="field-group" key={player.id}>
+                <label htmlFor={player.id}>{player.name}</label>
+                <input
+                  id={player.id}
+                  type="text"
+                  inputMode="decimal"
+                  pattern="^-?\\d*$"
+                  value={roundValues[player.id] ?? '0'}
+                  onChange={(event) => handleRoundValueChange(player.id, event.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="action-row">
+            <button
+              type="button"
+              className="primary-button"
+              onClick={handleNextRound}
+              disabled={!isRoundBalanced}
+            >
+              {currentRound >= numRounds ? 'Finish game' : 'Next round'}
+            </button>
+            {!isRoundBalanced && <div className="hint error">Round total must equal 0 to continue.</div>}
+          </div>
+        </section>
+      </main>
+    )
+  }
+
+  return (
+    <main className="app-container">
+      <section className="page-card">
+        <h1>Game complete</h1>
+        <p className="subtitle">Final totals for each player.</p>
+
+        <div className="player-fields">
+          {players.map((player) => (
+            <div className="summary-row" key={player.id}>
+              <span>{player.name}</span>
+              <span>{finalTotals[player.id]}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="action-row">
+          <button type="button" className="primary-button" onClick={handleRestart}>
+            New game
+          </button>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default App
