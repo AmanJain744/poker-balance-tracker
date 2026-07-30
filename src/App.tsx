@@ -15,6 +15,7 @@ function App() {
   const [currentRound, setCurrentRound] = useState(1)
   const [roundValues, setRoundValues] = useState<Record<string, string>>({})
   const [roundHistory, setRoundHistory] = useState<Record<number, Record<string, string>>>({})
+  const [showRunningTotals, setShowRunningTotals] = useState(false)
 
   const isCreateValid = useMemo(
     () => playerNames.every((name) => name.trim().length > 0),
@@ -30,6 +31,21 @@ function App() {
   )
 
   const isRoundBalanced = roundTotal === 0
+
+  const runningTotals = useMemo(() => {
+    const totals = players.reduce<Record<string, number>>((acc, player) => {
+      acc[player.id] = Object.values(roundHistory).reduce(
+        (sum, values) => sum + Number(values[player.id] || 0),
+        0,
+      )
+      return acc
+    }, {})
+
+    return players.reduce<Record<string, number>>((acc, player) => {
+      acc[player.id] = totals[player.id] + Number(roundValues[player.id] || 0)
+      return acc
+    }, {})
+  }, [players, roundHistory, roundValues])
 
   const handlePlayerCountChange = (value: string) => {
     if (!/^\d*$/.test(value)) return
@@ -203,6 +219,30 @@ function App() {
               {isRoundBalanced ? 'Balanced' : 'Not balanced'}
             </div>
           </div>
+
+          <div className="running-totals-toggle">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setShowRunningTotals((value) => !value)}
+            >
+              {showRunningTotals ? 'Hide running totals' : 'View running totals'}
+            </button>
+          </div>
+
+          {showRunningTotals && (
+            <div className="running-totals-panel">
+              <h2>Running Totals</h2>
+              <div className="running-totals-grid">
+                {players.map((player) => (
+                  <div className="running-totals-row" key={player.id}>
+                    <span>{player.name}</span>
+                    <strong>{runningTotals[player.id]}</strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="player-fields">
             {players.map((player) => (

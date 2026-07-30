@@ -107,6 +107,37 @@
   text-align: center;
 }
 
+.running-totals-toggle {
+  margin-bottom: 18px;
+}
+
+.running-totals-panel {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px 20px;
+  margin-bottom: 24px;
+  background: rgba(170, 59, 255, 0.04);
+}
+
+.running-totals-panel h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+}
+
+.running-totals-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.running-totals-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--code-bg);
+}
+
 .status-pill.balanced {
   background: rgba(27, 187, 143, 0.12);
   color: #1bbb8f;
