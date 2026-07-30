@@ -77,11 +77,29 @@ function App() {
     setStage('round')
   }
 
+  const sanitizeSignedValue = (value: string) => {
+    const cleaned = value.replace(/[^0-9-]/g, '')
+    const hasNegativeSign = cleaned.startsWith('-')
+    const digits = cleaned.replace(/-/g, '')
+    return hasNegativeSign ? `-${digits}` : digits
+  }
+
   const handleRoundValueChange = (playerId: string, value: string) => {
     setRoundValues((prev) => ({
       ...prev,
-      [playerId]: value,
+      [playerId]: sanitizeSignedValue(value),
     }))
+  }
+
+  const handleToggleRoundSign = (playerId: string) => {
+    setRoundValues((prev) => {
+      const currentValue = prev[playerId] ?? '0'
+      const nextValue = currentValue.startsWith('-') ? currentValue.slice(1) : `-${currentValue}`
+      return {
+        ...prev,
+        [playerId]: nextValue,
+      }
+    })
   }
 
   const handleNextRound = () => {
@@ -248,14 +266,27 @@ function App() {
             {players.map((player) => (
               <div className="field-group" key={player.id}>
                 <label htmlFor={player.id}>{player.name}</label>
-                <input
-                  id={player.id}
-                  type="text"
-                  inputMode="decimal"
-                  pattern="^-?\\d*$"
-                  value={roundValues[player.id] ?? '0'}
-                  onChange={(event) => handleRoundValueChange(player.id, event.target.value)}
-                />
+                <div className="score-input-row">
+                  <input
+                    id={player.id}
+                    type="text"
+                    inputMode="text"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    pattern="^-?\d*$"
+                    value={roundValues[player.id] ?? '0'}
+                    onChange={(event) => handleRoundValueChange(player.id, event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="sign-toggle-button"
+                    onClick={() => handleToggleRoundSign(player.id)}
+                    aria-label={`Toggle sign for ${player.name}`}
+                  >
+                    {roundValues[player.id]?.startsWith('-') ? 'Make positive' : 'Make negative'}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

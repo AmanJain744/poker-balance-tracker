@@ -47,6 +47,29 @@
   background: transparent;
 }
 
+.score-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.score-input-row input {
+  flex: 1;
+}
+
+.sign-toggle-button {
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 14px;
+  background: var(--code-bg);
+  color: var(--text-h);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .player-fields {
   display: grid;
   gap: 16px;
@@ -173,5 +196,13 @@
 
   .page-card {
     padding: 24px;
+  }
+
+  .score-input-row {
+    flex-direction: column;
+  }
+
+  .sign-toggle-button {
+    width: 100%;
   }
 }
