@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "homepage": "https://yourusername.github.io/poker-balance-tracker",
+  "homepage": "https://AmanJain744.github.io/poker-balance-tracker",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
