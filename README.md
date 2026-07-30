@@ -2,6 +2,10 @@
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
+> Note: The local deploy command is now guarded so `npm run deploy` only works on the `main` branch. If you are on any other branch, deployment will fail and the website will remain unchanged.
+>
+> Use GitHub Actions on `main` for production deploys.
+
 Currently, two official plugins are available:
 
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
