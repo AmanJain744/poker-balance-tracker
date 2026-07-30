@@ -81,7 +81,7 @@ function App() {
     }
 
     setCurrentRound((round) => round + 1)
-    setRoundValues((prev) => {
+    setRoundValues(() => {
       const nextValues: Record<string, string> = {}
       players.forEach((player) => {
         nextValues[player.id] = '0'
@@ -149,7 +149,7 @@ function App() {
 
           <div className="player-fields">
             <h2>Player names</h2>
-            {playerNames.slice(0, playerCount).map((name, index) => (
+            {playerNames.slice(0, parsedPlayerCount).map((name, index) => (
               <div className="field-group" key={`player-${index}`}>
                 <label htmlFor={`player-name-${index}`}>{`Player ${index + 1}`}</label>
                 <input
@@ -227,7 +227,7 @@ function App() {
               onClick={handleNextRound}
               disabled={!isRoundBalanced}
             >
-              {currentRound >= numRounds ? 'Finish game' : 'Next round'}
+              {currentRound >= parsedNumRounds ? 'Finish game' : 'Next round'}
             </button>
             {!isRoundBalanced && <div className="hint error">Round total must equal 0 to continue.</div>}
           </div>
