@@ -15,6 +15,9 @@ function App() {
   const [currentRound, setCurrentRound] = useState(1)
   const [roundValues, setRoundValues] = useState<Record<string, string>>({})
   const [roundHistory, setRoundHistory] = useState<Record<number, Record<string, string>>>({})
+  const [editingRound, setEditingRound] = useState<number | null>(null)
+  const [draftRoundValues, setDraftRoundValues] = useState<Record<string, string>>({})
+  const [originalRoundValues, setOriginalRoundValues] = useState<Record<string, string>>({})
   const [showRunningTotals, setShowRunningTotals] = useState(false)
 
   const isCreateValid = useMemo(
@@ -58,6 +61,13 @@ function App() {
     })
   }
 
+  const buildEmptyRoundValues = () => {
+    return players.reduce<Record<string, string>>((acc, player) => {
+      acc[player.id] = '0'
+      return acc
+    }, {})
+  }
+
   const handleStartGame = () => {
     if (!isCreateValid) return
 
@@ -91,8 +101,26 @@ function App() {
     }))
   }
 
+  const handleEditRoundValueChange = (playerId: string, value: string) => {
+    setDraftRoundValues((prev) => ({
+      ...prev,
+      [playerId]: sanitizeSignedValue(value),
+    }))
+  }
+
   const handleToggleRoundSign = (playerId: string) => {
     setRoundValues((prev) => {
+      const currentValue = prev[playerId] ?? '0'
+      const nextValue = currentValue.startsWith('-') ? currentValue.slice(1) : `-${currentValue}`
+      return {
+        ...prev,
+        [playerId]: nextValue,
+      }
+    })
+  }
+
+  const handleToggleEditRoundSign = (playerId: string) => {
+    setDraftRoundValues((prev) => {
       const currentValue = prev[playerId] ?? '0'
       const nextValue = currentValue.startsWith('-') ? currentValue.slice(1) : `-${currentValue}`
       return {
@@ -110,18 +138,45 @@ function App() {
     }))
 
     if (currentRound >= parsedNumRounds) {
+      setEditingRound(null)
+      setDraftRoundValues({})
+      setOriginalRoundValues({})
       setStage('summary')
       return
     }
 
+    setEditingRound(null)
+    setDraftRoundValues({})
+    setOriginalRoundValues({})
     setCurrentRound((round) => round + 1)
-    setRoundValues(() => {
-      const nextValues: Record<string, string> = {}
-      players.forEach((player) => {
-        nextValues[player.id] = '0'
-      })
-      return nextValues
-    })
+    setRoundValues(() => buildEmptyRoundValues())
+  }
+
+  const handleOpenRoundEditor = (roundNumber: number) => {
+    const savedValues = { ...(roundHistory[roundNumber] ?? buildEmptyRoundValues()) }
+    setEditingRound(roundNumber)
+    setDraftRoundValues(savedValues)
+    setOriginalRoundValues(savedValues)
+  }
+
+  const handleSaveEditedRound = () => {
+    if (editingRound === null || !isDraftBalanced) return
+
+    setRoundHistory((prev) => ({
+      ...prev,
+      [editingRound]: draftRoundValues,
+    }))
+
+    setEditingRound(null)
+    setDraftRoundValues({})
+    setOriginalRoundValues({})
+  }
+
+  const handleCancelEditedRound = () => {
+    setDraftRoundValues(originalRoundValues)
+    setEditingRound(null)
+    setDraftRoundValues({})
+    setOriginalRoundValues({})
   }
 
   const handleRestart = () => {
@@ -132,6 +187,9 @@ function App() {
     setPlayers([])
     setRoundValues({})
     setRoundHistory({})
+    setEditingRound(null)
+    setDraftRoundValues({})
+    setOriginalRoundValues({})
     setCurrentRound(1)
   }
 
@@ -144,6 +202,83 @@ function App() {
       return totals
     }, {})
   }, [players, roundHistory])
+
+  const editableRoundNumbers = useMemo(() => {
+    const roundNumbers = Object.keys(roundHistory)
+      .map((value) => Number(value))
+      .filter((value) => !Number.isNaN(value))
+      .sort((left, right) => left - right)
+
+    if (stage === 'round') {
+      return roundNumbers.filter((roundNumber) => roundNumber < currentRound)
+    }
+
+    return roundNumbers
+  }, [currentRound, roundHistory, stage])
+
+  const draftRoundTotal = useMemo(
+    () => Object.values(draftRoundValues).reduce((sum, value) => sum + Number(value || 0), 0),
+    [draftRoundValues],
+  )
+
+  const isDraftBalanced = draftRoundTotal === 0
+
+  const renderEditRoundPanel = () => (
+    <div className="edit-round-panel">
+      <h2>{`Editing round ${editingRound}`}</h2>
+
+      <div className="status-bar">
+        <div className="status-pill">Draft total: {draftRoundTotal}</div>
+        <div className={isDraftBalanced ? 'status-pill balanced' : 'status-pill unbalanced'}>
+          {isDraftBalanced ? 'Balanced' : 'Not balanced'}
+        </div>
+      </div>
+
+      <div className="player-fields">
+        {players.map((player) => (
+          <div className="field-group" key={player.id}>
+            <label htmlFor={`edit-${player.id}`}>{player.name}</label>
+            <div className="score-input-row">
+              <input
+                id={`edit-${player.id}`}
+                type="text"
+                inputMode="text"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                pattern="^-?\d*$"
+                value={draftRoundValues[player.id] ?? '0'}
+                onChange={(event) => handleEditRoundValueChange(player.id, event.target.value)}
+              />
+              <button
+                type="button"
+                className="sign-toggle-button"
+                onClick={() => handleToggleEditRoundSign(player.id)}
+                aria-label={`Toggle sign for ${player.name}`}
+              >
+                {draftRoundValues[player.id]?.startsWith('-') ? 'Make positive' : 'Make negative'}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="action-row">
+        <button
+          type="button"
+          className="primary-button"
+          onClick={handleSaveEditedRound}
+          disabled={!isDraftBalanced}
+        >
+          Save changes
+        </button>
+        <button type="button" className="secondary-button" onClick={handleCancelEditedRound}>
+          Cancel
+        </button>
+        {!isDraftBalanced && <div className="hint error">Round total must equal 0 to continue.</div>}
+      </div>
+    </div>
+  )
 
   if (stage === 'create') {
     return (
@@ -262,46 +397,78 @@ function App() {
             </div>
           )}
 
-          <div className="player-fields">
-            {players.map((player) => (
-              <div className="field-group" key={player.id}>
-                <label htmlFor={player.id}>{player.name}</label>
-                <div className="score-input-row">
-                  <input
-                    id={player.id}
-                    type="text"
-                    inputMode="text"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    pattern="^-?\d*$"
-                    value={roundValues[player.id] ?? '0'}
-                    onChange={(event) => handleRoundValueChange(player.id, event.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="sign-toggle-button"
-                    onClick={() => handleToggleRoundSign(player.id)}
-                    aria-label={`Toggle sign for ${player.name}`}
+          {editingRound !== null ? (
+            renderEditRoundPanel()
+          ) : (
+            <>
+              {editableRoundNumbers.length > 0 && (
+                <div className="field-group">
+                  <label htmlFor="previous-round-edit-select">Edit previous round</label>
+                  <select
+                    id="previous-round-edit-select"
+                    className="edit-round-select"
+                    value=""
+                    onChange={(event) => {
+                      const roundNumber = Number(event.target.value)
+                      if (!Number.isNaN(roundNumber)) {
+                        handleOpenRoundEditor(roundNumber)
+                      }
+                    }}
                   >
-                    {roundValues[player.id]?.startsWith('-') ? 'Make positive' : 'Make negative'}
-                  </button>
+                    <option value="">Select a previous round</option>
+                    {editableRoundNumbers.map((roundNumber) => (
+                      <option key={roundNumber} value={roundNumber}>
+                        {`Round ${roundNumber}`}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              </div>
-            ))}
-          </div>
+              )}
 
-          <div className="action-row">
-            <button
-              type="button"
-              className="primary-button"
-              onClick={handleNextRound}
-              disabled={!isRoundBalanced}
-            >
-              {currentRound >= parsedNumRounds ? 'Finish game' : 'Next round'}
-            </button>
-            {!isRoundBalanced && <div className="hint error">Round total must equal 0 to continue.</div>}
-          </div>
+              <div className="player-fields">
+                {players.map((player) => (
+                  <div className="field-group" key={player.id}>
+                    <label htmlFor={player.id}>{player.name}</label>
+                    <div className="score-input-row">
+                      <input
+                        id={player.id}
+                        type="text"
+                        inputMode="text"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        pattern="^-?\d*$"
+                        value={roundValues[player.id] ?? '0'}
+                        onChange={(event) => handleRoundValueChange(player.id, event.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="sign-toggle-button"
+                        onClick={() => handleToggleRoundSign(player.id)}
+                        aria-label={`Toggle sign for ${player.name}`}
+                      >
+                        {roundValues[player.id]?.startsWith('-') ? 'Make positive' : 'Make negative'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {editingRound === null && (
+            <div className="action-row">
+              <button
+                type="button"
+                className="primary-button"
+                onClick={handleNextRound}
+                disabled={!isRoundBalanced}
+              >
+                {currentRound >= parsedNumRounds ? 'Finish game' : 'Next round'}
+              </button>
+              {!isRoundBalanced && <div className="hint error">Round total must equal 0 to continue.</div>}
+            </div>
+          )}
         </section>
       </main>
     )
@@ -322,11 +489,41 @@ function App() {
           ))}
         </div>
 
-        <div className="action-row">
-          <button type="button" className="primary-button" onClick={handleRestart}>
-            New game
-          </button>
-        </div>
+        {editingRound !== null ? (
+          renderEditRoundPanel()
+        ) : (
+          editableRoundNumbers.length > 0 && (
+            <div className="field-group">
+              <label htmlFor="summary-round-edit-select">Edit previous round</label>
+              <select
+                id="summary-round-edit-select"
+                className="edit-round-select"
+                value=""
+                onChange={(event) => {
+                  const roundNumber = Number(event.target.value)
+                  if (!Number.isNaN(roundNumber)) {
+                    handleOpenRoundEditor(roundNumber)
+                  }
+                }}
+              >
+                <option value="">Select a previous round</option>
+                {editableRoundNumbers.map((roundNumber) => (
+                  <option key={roundNumber} value={roundNumber}>
+                    {`Round ${roundNumber}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )
+        )}
+
+        {editingRound === null && (
+          <div className="action-row">
+            <button type="button" className="primary-button" onClick={handleRestart}>
+              New game
+            </button>
+          </div>
+        )}
       </section>
     </main>
   )

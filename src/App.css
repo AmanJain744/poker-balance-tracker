@@ -189,6 +189,48 @@
   margin-bottom: 12px;
 }
 
+.summary-round-history,
+.edit-round-panel {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px 20px;
+  margin-bottom: 24px;
+  background: rgba(170, 59, 255, 0.04);
+}
+
+.summary-round-history h2,
+.edit-round-panel h2 {
+  margin: 0 0 16px;
+}
+
+.edit-round-select {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 16px;
+  color: var(--text-h);
+  background: transparent;
+}
+
+.summary-round-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--code-bg);
+  margin-bottom: 12px;
+}
+
+.summary-round-meta {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 14px;
+}
+
 @media (max-width: 768px) {
   .app-container {
     padding: 20px;
